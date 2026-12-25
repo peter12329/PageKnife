@@ -1,0 +1,97 @@
+
+use printpdf::image_crate::{self, DynamicImage, GenericImageView};
+use printpdf::*;
+use std::fs::File;
+use std::io::BufWriter;
+ 
+const A4_W: f32 = 595.28; // points
+const A4_H: f32 = 841.89;
+
+struct App{
+    rows: u32,
+    cols: u32,
+    margin: f32,
+    gap: f32
+    images: Vec<DynamicImage>,
+}
+
+
+fn fit(w : f32 , h : f32 , box_w : f32, box_h: f32) -> (f32, f32) {
+    // size that fits inside the box and keeps the aspect ratio
+    let ratio = w / h;
+    if ratio > box_w / box_h{
+        (box_w, box_w / ratio)
+    } else {
+        (box_h * ratio, box_h)
+    }
+}
+
+impl App { 
+
+    fn boxes(&self, page_w : f32, page_h : f32, scale : f32) -> Vec<(f32,f32,f32,f32)>{
+        let rows = self.rows.max(1);
+        let cols = self.cols.max(1);
+
+        let margin = (self.margin * scale);
+        let gap = (self.gap * scale);
+
+        let w = (page_w - 2 * margin - (cols as f32 - 1.0) * gap) / cols as f32;
+        let h = (page_h - 2 * margin - (rows as f32 - 1.0) * gap) / rows as f32;
+
+        let mut slots = Vec::new();
+
+        for r in 0..rows{
+            for c in 0..cols{
+                let x = margin + c as f32 * (w+gap);
+                let y = margin + r as f32 * (h+gap);
+                slots.push((x,y,w,h));
+            }
+        }
+        slots // return
+    }
+
+    fn create_pdf(&self, filename : &str) -> Result<(), Box<dyn std::error::Error>>{
+        let (pdf,page, layer) = PdfDocument::new("Quick Print", Mm(210.0), Mm(297.0), "Layer 1");
+
+        let slots = self.boxes(595.28, 841.89, 1.0); // width:  210 / 25.4 × 72 = 595.28 height: 297 / 25.4 × 72 = 841.89
+        let mut current = pdf.get_page(page).get_layer(layer); // gets the actual ID page
+
+        for(i, image) in self.images.iter().enumerate(){
+            if i > 0 && i % slots.len() == 0 {
+                let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "Layer 1");
+                current = pdf.get_page(p).get_layer(l);
+            }   
+            let (x,y,w,h) = slots[i % slots.len()]; 
+            let (iw, ih) = image.dimensions(); //image w & h
+            let(dw,dh) = fit(iw as f32, ih as f32, w, h); // draw w & h
+
+            Image::from_dynamic_image(image).add_to_layer(
+                current.clone(),
+                ImageTransform {
+                    translate_x: Some(Pt(x + (w - dw) / 2.0).into()),
+                    translate_y: Some(Pt(A4_H - y - h + (h - dh) / 2.0).into()),
+                    scale_x: Some(dw / iw as f32),
+                    scale_y: Some(dh / ih as f32),
+                    dpi: Some(72.0),
+                    ..Default::default()
+                },
+            );
+
+        }
+
+
+        pdf.save(&mut BufWriter::new(File::create(filename)?))?;
+        Ok(())
+    }
+
+
+
+
+
+}
+
+
+
+fn main() {
+    App.create_pdf("test.pdf").unwrap();
+}
