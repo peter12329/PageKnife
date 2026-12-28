@@ -11,10 +11,11 @@ struct App{
     rows: u32,
     cols: u32,
     margin: f32,
-    gap: f32
+    gap: f32,
     images: Vec<DynamicImage>,
+    history: Vec<(Vec<Rc<DynamicImage>>, Option<usize>)>,
+    selected: Option<usize>,
 }
-
 
 fn fit(w : f32 , h : f32 , box_w : f32, box_h: f32) -> (f32, f32) {
     // size that fits inside the box and keeps the aspect ratio
@@ -27,7 +28,6 @@ fn fit(w : f32 , h : f32 , box_w : f32, box_h: f32) -> (f32, f32) {
 }
 
 impl App { 
-
     fn boxes(&self, page_w : f32, page_h : f32, scale : f32) -> Vec<(f32,f32,f32,f32)>{
         let rows = self.rows.max(1);
         let cols = self.cols.max(1);
@@ -79,19 +79,33 @@ impl App {
 
         }
 
-
         pdf.save(&mut BufWriter::new(File::create(filename)?))?;
         Ok(())
     }
 
+    fn save_state(&mut self) {
+        self.history.push((self.images.clone(), self.selected))
+    }
 
+    fn undo(&mut self){
+        if let Some((images, selected)) = self.history.pop(){
+            self.images = images;
+            self.selected = selected;
+        }
+    }
 
+    fn append_images(&mut self, new_images: Vec<DynamicImage>){
+        if !new_images.is_empty(){
+            self.save_state();
+            self.images.extend(new_images.into_iter().map(Rc::new));
+            self.selected = Some(self.images.len() - 1);
+        }
+    }   
 
+    fn delete_selected(&mut self){
+        printttt("sdasdasda");
+
+    }
 
 }
 
-
-
-fn main() {
-    App.create_pdf("test.pdf").unwrap();
-}
