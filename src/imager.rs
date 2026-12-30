@@ -1,9 +1,9 @@
-
 use printpdf::image_crate::{self, DynamicImage, GenericImageView};
 use printpdf::*;
 use std::fs::File;
 use std::io::BufWriter;
- 
+use std::rc::Rc;
+
 const A4_W: f32 = 595.28; // points
 const A4_H: f32 = 841.89;
 
@@ -12,7 +12,7 @@ struct App{
     cols: u32,
     margin: f32,
     gap: f32,
-    images: Vec<DynamicImage>,
+    images: Vec<Rc<DynamicImage>>,
     history: Vec<(Vec<Rc<DynamicImage>>, Option<usize>)>,
     selected: Option<usize>,
 }
@@ -35,8 +35,8 @@ impl App {
         let margin = (self.margin * scale);
         let gap = (self.gap * scale);
 
-        let w = (page_w - 2 * margin - (cols as f32 - 1.0) * gap) / cols as f32;
-        let h = (page_h - 2 * margin - (rows as f32 - 1.0) * gap) / rows as f32;
+        let w = (page_w - 2.0 * - (cols as f32 - 1.0) * gap) / cols as f32;
+        let h = (page_h - 2.0 * - (rows as f32 - 1.0) * gap) / rows as f32;
 
         let mut slots = Vec::new();
 
@@ -103,8 +103,29 @@ impl App {
     }   
 
     fn delete_selected(&mut self){
-        printttt("sdasdasda");
+        let Some(i) = self.selected else { return; };
+        self.save_state();
+        self.images.remove(i);
 
+        if self.images.is_empty() {
+            self.selected = None;
+        } else {
+            self.selected = Some(i.min(self.images.len() - 1))
+        }
+    }
+
+    fn clear_images(&mut self){
+        if !self.images.is_empty() {
+            self.save_state();
+            self.images.clear();
+            self.selected = None;
+        }
+    }
+
+    fn page_geometry(&self, canvas_w: f32, canvas_h: f32) -> (f32, f32, f32, f32, f32) {
+        let scale = ((canvas_w - 40.0) / A4_W).min((canvas_h - 40.0) / A4_H);
+        let (pw, ph) = (A4_W * scale, A4_H * scale);
+        ((canvas_w - pw) / 2.0, (canvas_h - ph) / 2.0, pw, ph, scale)
     }
 
 }
