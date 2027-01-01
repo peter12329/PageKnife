@@ -7,7 +7,7 @@ use std::rc::Rc;
 const A4_W: f32 = 595.28; // points
 const A4_H: f32 = 841.89;
 
-struct App{
+pub struct App{
     rows: u32,
     cols: u32,
     margin: f32,
@@ -35,8 +35,8 @@ impl App {
         let margin = (self.margin * scale);
         let gap = (self.gap * scale);
 
-        let w = (page_w - 2.0 * - (cols as f32 - 1.0) * gap) / cols as f32;
-        let h = (page_h - 2.0 * - (rows as f32 - 1.0) * gap) / rows as f32;
+        let w = (page_w - 2.0 * margin - (cols as f32 - 1.0) * gap) / cols as f32;
+        let h = (page_h - 2.0 * margin - (rows as f32 - 1.0) * gap) / rows as f32;
 
         let mut slots = Vec::new();
 
@@ -50,7 +50,19 @@ impl App {
         slots // return
     }
 
-    fn create_pdf(&self, filename : &str) -> Result<(), Box<dyn std::error::Error>>{
+    pub fn new() -> Self {
+        Self {
+            rows: 8,
+            cols: 2,
+            margin: 20.0,
+            gap: 10.0,
+            images: Vec::new(),
+            history: Vec::new(),
+            selected: None,
+        }
+    }
+
+    pub fn create_pdf(&self, filename : &str) -> Result<(), Box<dyn std::error::Error>>{
         let (pdf,page, layer) = PdfDocument::new("Quick Print", Mm(210.0), Mm(297.0), "Layer 1");
 
         let slots = self.boxes(595.28, 841.89, 1.0); // width:  210 / 25.4 × 72 = 595.28 height: 297 / 25.4 × 72 = 841.89
